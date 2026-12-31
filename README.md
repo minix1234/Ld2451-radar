@@ -25,7 +25,7 @@ replaying and tuning the counter offline.
 ```yaml
 # your config folder — everything but the secrets comes from this repo
 packages:
-  radar: github://minix1234/ld2451-radar/ld2451-radar.yaml@main
+  radar: github://minix1234/Ld2451-radar/ld2451-radar.yaml@main
 ```
 
 Put `secrets.yaml` (WiFi, API key, OTA password, WebDAV user/password — see
