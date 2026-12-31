@@ -1,0 +1,466 @@
+# HLK-LD2451 road traffic monitor — NodeMCU-32S, ESPHome 2026.12+
+# Supersedes ld2451-starter.yaml (that one is the minimal bring-up config).
+# Wiring: HLK-LD2451 Wiring Diagram - USB Power Bank.png  (radar TX -> IO16, RX -> IO17, OT1 -> IO4)
+# Counter logic: ld2451_counter.h (this folder) — see ld2451_counter_test.cpp for its tests.
+# Raw capture switch: ld2451_raw.h — records every target for replay with ld2451_replay.cpp.
+#
+# First flash: the ESP32 has no WiFi credentials baked in yet, so it starts its own
+# access point "ld2451-radar Fallback" — join it and enter your WiFi at 192.168.4.1.
+
+substitutions:
+  device_name: ld2451-radar
+  friendly_name: LD2451 Radar
+  webdav_user: !secret webdav_user
+  webdav_password: !secret webdav_password
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  includes:
+    - ld2451_counter.h
+    - rool_upload.h
+    - ld2451_raw.h
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO            # DEBUG/VERBOSE to watch the raw frames and every track update
+  baud_rate: 115200
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "ld2451-radar Fallback"
+
+captive_portal:
+
+# Upload transport: one HTTPS PUT per flush to the Rool machine's drive (WebDAV).
+# Credentials: Rool app -> this machine -> Machine settings -> File Access -> Create new.
+# They go in secrets.yaml as webdav_user / webdav_password.
+http_request:
+  id: webdav
+  timeout: 10s
+
+time:
+  - platform: sntp
+    id: rtc
+    timezone: America/Toronto
+
+# ---------------------------------------------------------------- radar -------
+
+uart:
+  id: uart_radar
+  rx_pin: GPIO16          # radar TX -> IO16 (RX2)
+  tx_pin: GPIO17          # ESP TX2 -> radar RX (only needed for config commands, Phase 2)
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+
+ld2451:
+  id: radar
+  uart_id: uart_radar
+
+# --------------------------------------------------------------- counter -----
+
+globals:
+  # The counter itself is a function-local static inside the interval lambda below:
+  # ESPHome declares globals before it pulls in `includes:`, so a custom type cannot
+  # be a global (incomplete type at that point), and the type also must not live in
+  # a namespace called `ld2451` — that is ESPHome's own component namespace.
+  - id: last_appr
+    type: int
+    initial_value: '-1'
+  - id: last_dep
+    type: int
+    initial_value: '-1'
+  # Vehicle records waiting to be uploaded (CSV lines). Kept in RAM: a flush clears
+  # what it sent. Bounded to ~8 kB, oldest records dropped if the upload cannot run.
+  - id: upload_buf
+    type: std::string
+    restore_value: no
+    initial_value: '""'
+  - id: flush_sent
+    type: int
+    initial_value: '0'
+  # Raw capture (ld2451_raw.h): one CSV line per target per 250 ms tick. Same
+  # retry contract as upload_buf — a chunk leaves the buffer only once the
+  # server has answered 2xx. 16 kB is ~450 lines, about two minutes of traffic.
+  - id: raw_buf
+    type: std::string
+    restore_value: no
+    initial_value: '""'
+  - id: raw_flush_sent
+    type: int
+    initial_value: '0'
+  - id: raw_rows
+    type: int
+    initial_value: '0'
+  - id: raw_last_flush
+    type: uint32_t
+    initial_value: '0'
+
+sensor:
+  # --- raw radar data (internal: the counter reads these, HA does not need 20 entities) ---
+  - platform: ld2451
+    ld2451_id: radar
+    target_count:
+      name: "Target Count"
+      id: tc
+    target_1:
+      angle:
+        name: "Target 1 Angle"
+        id: t1_ang
+        internal: true
+      distance:
+        name: "Target 1 Distance"
+        id: t1_dist
+        internal: true
+      speed:
+        name: "Target 1 Speed"
+        id: t1_spd
+        internal: true
+      snr:
+        name: "Target 1 SNR"
+        id: t1_snr
+        internal: true
+    target_2:
+      angle:
+        name: "Target 2 Angle"
+        id: t2_ang
+        internal: true
+      distance:
+        name: "Target 2 Distance"
+        id: t2_dist
+        internal: true
+      speed:
+        name: "Target 2 Speed"
+        id: t2_spd
+        internal: true
+      snr:
+        name: "Target 2 SNR"
+        id: t2_snr
+        internal: true
+    target_3:
+      angle:
+        name: "Target 3 Angle"
+        id: t3_ang
+        internal: true
+      distance:
+        name: "Target 3 Distance"
+        id: t3_dist
+        internal: true
+      speed:
+        name: "Target 3 Speed"
+        id: t3_spd
+        internal: true
+      snr:
+        name: "Target 3 SNR"
+        id: t3_snr
+        internal: true
+    target_4:
+      angle:
+        name: "Target 4 Angle"
+        id: t4_ang
+        internal: true
+      distance:
+        name: "Target 4 Distance"
+        id: t4_dist
+        internal: true
+      speed:
+        name: "Target 4 Speed"
+        id: t4_spd
+        internal: true
+      snr:
+        name: "Target 4 SNR"
+        id: t4_snr
+        internal: true
+    target_5:
+      angle:
+        name: "Target 5 Angle"
+        id: t5_ang
+        internal: true
+      distance:
+        name: "Target 5 Distance"
+        id: t5_dist
+        internal: true
+      speed:
+        name: "Target 5 Speed"
+        id: t5_spd
+        internal: true
+      snr:
+        name: "Target 5 SNR"
+        id: t5_snr
+        internal: true
+
+  # --- derived: what the counter counted ---
+  - platform: template
+    name: "Vehicles Approaching"
+    id: vehicles_approach
+    accuracy_decimals: 0
+    update_interval: never
+
+  - platform: template
+    name: "Vehicles Departing"
+    id: vehicles_depart
+    accuracy_decimals: 0
+    update_interval: never
+
+  # Diagnostics for raw capture: targets queued since the switch was turned on.
+  - platform: template
+    name: "Raw Capture Rows Queued"
+    id: raw_rows_sensor
+    accuracy_decimals: 0
+    update_interval: never
+
+text_sensor:
+  - platform: template
+    name: "Last Vehicle"
+    id: last_vehicle
+    update_interval: never
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO4
+      mode:
+        input: true
+        pullup: false
+    name: "Vehicle Approaching (OT1)"
+    id: ot1
+    filters:
+      - delayed_off: 1s
+
+# -------------------------------------------------------- raw capture mode ---
+# Switch "Raw Capture" on for a session: every radar target of every 250 ms tick is
+# written to raw_buf (ld2451_raw.h) and uploaded in chunks to
+#   .../HLK-LD2451 Radar/Data/raw/ld2451-raw-<stamp>.csv
+# Switch off and the last chunk is flushed at once. Off = the firmware behaves
+# exactly as before, with no buffer growth.
+switch:
+  - platform: template
+    name: "Raw Capture"
+    id: raw_capture
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      then:
+        - lambda: 'id(raw_rows) = 0; ESP_LOGI("raw", "raw capture on");'
+    on_turn_off:
+      then:
+        - script.execute:
+            id: flush_raw
+            force: true
+        - lambda: 'ESP_LOGI("raw", "raw capture off");'
+
+# ------------------------------------------------------------ the counter ----
+# Every 250 ms: read the latest radar targets, hand them to the counter, and publish
+# anything it counted.
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          ::std::vector<ld2451_counter::Target> targets;
+          ::std::vector<int> slots;                  // radar slot 1..5 of each kept target
+          targets.reserve(5);
+          slots.reserve(5);
+          auto grab = [&targets, &slots](int slot, float d, float a, float s, float snr) {
+            if (::std::isnan(d) || ::std::isnan(a) || ::std::isnan(s)) return;
+            ld2451_counter::Target t;
+            t.dist = d;
+            t.angle = a;
+            t.speed = s;
+            t.snr = ::std::isnan(snr) ? 0 : int(snr);
+            targets.push_back(t);
+            slots.push_back(slot);
+          };
+          grab(1, id(t1_dist).state, id(t1_ang).state, id(t1_spd).state, id(t1_snr).state);
+          grab(2, id(t2_dist).state, id(t2_ang).state, id(t2_spd).state, id(t2_snr).state);
+          grab(3, id(t3_dist).state, id(t3_ang).state, id(t3_spd).state, id(t3_snr).state);
+          grab(4, id(t4_dist).state, id(t4_ang).state, id(t4_spd).state, id(t4_snr).state);
+          grab(5, id(t5_dist).state, id(t5_ang).state, id(t5_spd).state, id(t5_snr).state);
+
+          // Raw capture: record exactly the targets the counter is about to see, so
+          // a capture can be replayed through ld2451_counter.h off the device.
+          if (id(raw_capture).state) {
+            auto raw_now = id(rtc).now();
+            if (raw_now.is_valid()) {
+              const uint32_t ms = millis();
+              const bool ot1_now = id(ot1).state;
+              for (size_t i = 0; i < targets.size(); i++)
+                ld2451_raw::append_row(id(raw_buf), (int64_t) raw_now.timestamp, ms, slots[i],
+                                       targets[i].dist, targets[i].angle, targets[i].speed,
+                                       targets[i].snr, ot1_now);
+              id(raw_rows) += (int) targets.size();
+              rool_upload::trim(id(raw_buf), 16000);
+            }
+          }
+
+          static ld2451_counter::Counter counter;
+          const auto &counts = counter.update(targets, millis());
+          for (const auto &c : counts) {
+            const char *dir = c.approaching ? "approaching" : "departing";
+            ESP_LOGI("counter", "vehicle %s  %.0f km/h  %.0f m  snr %d", dir, c.speed, c.dist, c.snr);
+
+            char ts[16];
+            auto now = id(rtc).now();
+            if (now.is_valid()) {
+              now.strftime(ts, sizeof(ts), "%H:%M:%S");
+            } else {
+              snprintf(ts, sizeof(ts), "+%lus", (unsigned long) (millis() / 1000));
+            }
+            char line[96];
+            snprintf(line, sizeof(line), "%s  %s  %.0f km/h  %.0f m", ts, dir, ::fabs(c.speed), c.dist);
+            id(last_vehicle).publish_state(line);
+
+            // Queue the record for the next upload to the Rool machine.
+            // Needs a valid clock: the file's first column is Unix time.
+            if (now.is_valid()) {
+              rool_upload::append_record(id(upload_buf), (int64_t) now.timestamp,
+                                         c.approaching, c.speed, c.dist, c.snr);
+              rool_upload::trim(id(upload_buf), 8000);
+            }
+          }
+
+          const int a = counter.approaching();
+          const int d = counter.departing();
+          if (a != id(last_appr)) { id(vehicles_approach).publish_state(a); id(last_appr) = a; }
+          if (d != id(last_dep))    { id(vehicles_depart).publish_state(d);   id(last_dep) = d; }
+
+  # Hourly: upload whatever vehicle records are buffered to the Rool machine.
+  - interval: 1h
+    then:
+      - script.execute: flush_uploads
+
+  # Raw capture: check every 30 s whether a batch is due. flush_raw itself tests the
+  # buffer (nearly full, or 10 minutes since the last chunk) and does nothing otherwise.
+  - interval: 30s
+    then:
+      - script.execute:
+          id: flush_raw
+          force: false
+      - lambda: 'if (id(raw_capture).state) id(raw_rows_sensor).publish_state(id(raw_rows));'
+
+# --------------------------------------------- upload to the Rool machine ----
+# One file per flush, PUT to the machine's WebDAV endpoint:
+#   https://axcsxm.files.rool.cloud/HLK-LD2451%20Radar/Data/ld2451-radar-<stamp>.csv
+# Body: a header line and the records buffered since the last successful flush.
+# Records stay in the buffer until the server answers 2xx, so a failed upload
+# (no WiFi, machine unreachable) is retried at the next tick, not lost.
+
+script:
+  - id: flush_uploads
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return !id(upload_buf).empty() && id(rtc).now().is_valid();'
+          then:
+            - lambda: |-
+                id(flush_sent) = id(upload_buf).size();
+                ESP_LOGI("upload", "sending %d records (%d bytes)", (int) id(flush_sent), (int) id(upload_buf).size());
+            - http_request.send:
+                id: webdav
+                method: PUT
+                url: !lambda |-
+                  auto t = id(rtc).now();
+                  char stamp[32];
+                  t.strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S");
+                  char url[256];
+                  snprintf(url, sizeof(url),
+                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/ld2451-radar-%s.csv",
+                           stamp);
+                  return std::string(url);
+                request_headers:
+                  Authorization: !lambda 'return rool_upload::basic_auth_cstr("${webdav_user}", "${webdav_password}");'
+                  Content-Type: text/csv
+                body: !lambda 'return rool_upload::csv_body(id(upload_buf));'
+                capture_response: true
+                max_response_buffer_size: 256
+                on_response:
+                  then:
+                    - lambda: |-
+                        if (response->status_code >= 200 && response->status_code < 300) {
+                          ESP_LOGI("upload", "upload ok (HTTP %d)", response->status_code);
+                          // Drop exactly what was sent; records counted while the
+                          // request ran stay in the buffer for the next one.
+                          if (id(flush_sent) > 0 && id(flush_sent) <= (int) id(upload_buf).size())
+                            id(upload_buf).erase(0, id(flush_sent));
+                          id(flush_sent) = 0;
+                        } else {
+                          ESP_LOGW("upload", "upload refused: HTTP %d %s", response->status_code, body.c_str());
+                        }
+                on_error:
+                  then:
+                    - lambda: 'ESP_LOGW("upload", "upload failed; %d bytes kept for retry", (int) id(upload_buf).size());'
+
+  # Raw capture chunk: same endpoint and same retry contract as flush_uploads, but
+  # a chunk is a slice of the raw stream (ld2451_raw.h). force=true skips the size
+  # and age test — used when the Raw Capture switch is turned off.
+  - id: flush_raw
+    mode: single
+    parameters:
+      force: bool
+    then:
+      - if:
+          condition:
+            lambda: |-
+              if (id(raw_buf).empty()) return false;
+              if (!id(rtc).now().is_valid()) return false;
+              if (force) return true;
+              return id(raw_buf).size() >= 12000 ||
+                     (uint32_t) (millis() - id(raw_last_flush)) >= 600000u;
+          then:
+            - lambda: |-
+                id(raw_flush_sent) = id(raw_buf).size();
+                id(raw_last_flush) = millis();
+                ESP_LOGI("raw", "sending %d bytes (%d targets since switched on)",
+                         (int) id(raw_flush_sent), id(raw_rows));
+            - http_request.send:
+                id: webdav
+                method: PUT
+                url: !lambda |-
+                  auto t = id(rtc).now();
+                  char stamp[32];
+                  t.strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S");
+                  char url[256];
+                  snprintf(url, sizeof(url),
+                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/raw/ld2451-raw-%s.csv",
+                           stamp);
+                  return std::string(url);
+                request_headers:
+                  Authorization: !lambda 'return rool_upload::basic_auth_cstr("${webdav_user}", "${webdav_password}");'
+                  Content-Type: text/csv
+                body: !lambda 'return ld2451_raw::csv_body(id(raw_buf));'
+                capture_response: true
+                max_response_buffer_size: 256
+                on_response:
+                  then:
+                    - lambda: |-
+                        if (response->status_code >= 200 && response->status_code < 300) {
+                          ESP_LOGI("raw", "chunk uploaded (HTTP %d)", response->status_code);
+                          // Drop exactly what was sent; targets sampled while the
+                          // request ran stay in the buffer for the next chunk.
+                          if (id(raw_flush_sent) > 0 && id(raw_flush_sent) <= (int) id(raw_buf).size())
+                            id(raw_buf).erase(0, id(raw_flush_sent));
+                          id(raw_flush_sent) = 0;
+                          id(raw_last_flush) = millis();
+                        } else {
+                          ESP_LOGW("raw", "chunk refused: HTTP %d %s", response->status_code, body.c_str());
+                        }
+                on_error:
+                  then:
+                    - lambda: 'ESP_LOGW("raw", "chunk failed; %d bytes kept for retry", (int) id(raw_buf).size());'

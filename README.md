@@ -1,0 +1,74 @@
+# HLK-LD2451 road traffic monitor — ESPHome firmware
+
+ESPHome firmware for a Hi-Link **HLK-LD2451** 24 GHz vehicle radar on an ESP32
+(NodeMCU-32S, ESP-IDF). The radar reports up to five moving vehicles per frame
+(range, angle, Doppler speed, SNR); this firmware tracks them, counts each one as
+it crosses a virtual trip line, and uploads every count over HTTPS to a WebDAV
+drive as a CSV row. A switch turns on **raw capture** — every target at 4 Hz — for
+replaying and tuning the counter offline.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `ld2451-radar.yaml` | the ESPHome device config (radar, counter, upload, raw capture) |
+| `ld2451_counter.h` | the tracker: associates targets into tracks and counts line crossings. Header-only, no Arduino/ESPHome dependency |
+| `rool_upload.h` | small helpers for the CSV upload buffer (line append, trim, basic auth) |
+| `ld2451_raw.h` | the raw-capture CSV writer |
+| `ld2451_counter_test.cpp` | 12 synthetic-traffic tests for the counter (plain g++, no framework) |
+| `rool_upload_test.cpp`, `ld2451_raw_test.cpp` | tests for the two helpers |
+| `ld2451_replay.cpp` | runs the counter over a recorded raw capture, with any trip line / thresholds |
+| `secrets.yaml.example` | the secrets the config needs — copy to `secrets.yaml` |
+
+## Build
+
+```yaml
+# your config folder — everything but the secrets comes from this repo
+packages:
+  radar: github://minix1234/ld2451-radar/ld2451-radar.yaml@main
+```
+
+Put `secrets.yaml` (WiFi, API key, OTA password, WebDAV user/password — see
+`secrets.yaml.example`) next to it, then `esphome run`.
+
+The package is fetched by git and cached under `<config>/.esphome/packages/`;
+`refresh:` (default 1 day) sets how often it is re-fetched — use
+`refresh: always` while editing.
+
+Or simply clone the repo and run ESPHome in it.
+
+## How the counter works
+
+`ld2451_counter.h` pairs the radar's five unlabelled target slots from frame to
+frame. For each active track it keeps the last distance, angle and speed, and a
+five-deep speed history whose median is reported. A vehicle is counted when its
+track crosses `trip_distance` in the direction it is moving:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `trip_distance` | 25 m | the virtual line, measured from the radar |
+| `min_speed` | 8 km/h | slower targets (walkers, cyclists) are ignored |
+| `max_angle` | 12° | targets this far off the boresight are ignored |
+| `track_timeout` | 2 s | a track unseen this long is dropped |
+
+Defaults are the header's; the device config constructs `Counter` with its own
+`Config` block in the interval lambda.
+
+## Raw capture and replay
+
+Turn on the **Raw Capture** switch: every 250 ms tick then writes one row per
+radar target (`epoch,ms,slot,dist_m,angle_deg,kmh,snr,ot1`), uploaded in chunks.
+
+```bash
+g++ -std=c++17 -O2 -o ld2451-replay ld2451_replay.cpp
+./ld2451-replay raw-2026-12-31.csv --trip 55      # what would a 55 m line have counted?
+```
+
+## Tests
+
+```bash
+./run-tests.sh            # the three C++ test programs (g++ -std=c++17)
+esphome config ld2451-radar.yaml   # needs a secrets.yaml
+```
+
+CI runs both on every push.
