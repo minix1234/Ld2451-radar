@@ -25,6 +25,10 @@ substitutions:
   site: cedar-10
   webdav_user: !secret webdav_user
   webdav_password: !secret webdav_password
+  # The host of the WebDAV endpoint the uploads are PUT to — your machine's file
+  # address, without the scheme or the path (e.g. "<machine>.files.rool.cloud").
+  # A secret so that this file names no machine.
+  upload_host: !secret webdav_host
 
 esphome:
   name: ${device_name}
@@ -61,7 +65,8 @@ captive_portal:
 
 # Upload transport: one HTTPS PUT per flush to the Rool machine's drive (WebDAV).
 # Credentials: Rool app -> this machine -> Machine settings -> File Access -> Create new.
-# They go in secrets.yaml as webdav_user / webdav_password.
+# They go in secrets.yaml as webdav_user / webdav_password, together with
+# webdav_host — the endpoint's host (without https://).
 http_request:
   id: webdav
   timeout: 10s
@@ -376,7 +381,7 @@ interval:
 
 # --------------------------------------------- upload to the Rool machine ----
 # One file per flush, PUT to the machine's WebDAV endpoint:
-#   https://axcsxm.files.rool.cloud/HLK-LD2451%20Radar/Data/<site>/ld2451-radar-<stamp>.csv
+#   https://<webdav_host>/HLK-LD2451%20Radar/Data/<site>/ld2451-radar-<stamp>.csv
 # <site> is the substitution at the top of this file (default cedar-10).
 # Body: a header line and the records buffered since the last successful flush.
 # Records stay in the buffer until the server answers 2xx, so a failed upload
@@ -402,7 +407,7 @@ script:
                   t.strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S");
                   char url[256];
                   snprintf(url, sizeof(url),
-                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/${site}/ld2451-radar-%s.csv",
+                           "https://${upload_host}/HLK-LD2451%%20Radar/Data/${site}/ld2451-radar-%s.csv",
                            stamp);
                   return std::string(url);
                 request_headers:
@@ -459,7 +464,7 @@ script:
                   t.strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S");
                   char url[256];
                   snprintf(url, sizeof(url),
-                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/${site}/raw/ld2451-raw-%s.csv",
+                           "https://${upload_host}/HLK-LD2451%%20Radar/Data/${site}/raw/ld2451-raw-%s.csv",
                            stamp);
                   return std::string(url);
                 request_headers:

@@ -28,6 +28,7 @@ jobs:
           wifi_password: "ci-ci-ci-ci"
           api_encryption_key: "q8vX1TPj0N3f6Jb0kq2h5W8sQwErTyUiOpAsDfGhJkL="
           ota_password: "ci"
+          webdav_host: "ci.example.com"
           webdav_user: "ci"
           webdav_password: "ci"
           SECRETS

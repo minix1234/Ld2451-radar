@@ -37,7 +37,10 @@ packages:
 
 `device_name` sets the ESPHome device name and the fallback access point
 (`<device_name> Fallback`). `!secret` values in the package come from your own
-`secrets.yaml`, so this repository holds no credentials.
+`secrets.yaml`, so this repository holds no credentials — and no machine
+address either: the upload host is `!secret webdav_host` (the WebDAV endpoint's
+host, e.g. `your-machine.files.rool.cloud`), beside `webdav_user` and
+`webdav_password`.
 
 ### Per-site settings
 
