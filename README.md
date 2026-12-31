@@ -39,6 +39,38 @@ packages:
 (`<device_name> Fallback`). `!secret` values in the package come from your own
 `secrets.yaml`, so this repository holds no credentials.
 
+### Per-site settings
+
+The package declares every per-site value as a substitution with a default; set
+the ones that differ in your own config:
+
+| Substitution | Default | Meaning |
+|---|---|---|
+| `trip_distance` | `"25"` | the virtual count line, metres from the radar |
+| `min_speed` | `"8"` | km/h, slower targets ignored |
+| `max_angle` | `"12"` | degrees off the boresight |
+| `track_timeout` | `"2"` | seconds unseen before a track is dropped |
+| `timezone` | `America/Toronto` | timestamps in the uploaded CSV |
+| `device_name`, `friendly_name` | — | ESPHome identity and the fallback AP prefix |
+
+```yaml
+substitutions:
+  device_name: radar-north
+  trip_distance: "55"
+  min_speed: "12"
+```
+
+Anything else merges the ordinary ESPHome way: a top-level key in your file
+replaces the package's (e.g. `logger: level: DEBUG`), and list entries append —
+add your own `sensor:` items freely, or change a package one by id:
+
+```yaml
+sensor:
+  - id: !extend raw_rows_sensor
+    update_interval: 60s
+  - id: !remove vehicles_departing_unused
+```
+
 The package is fetched by git and cached under `<config>/.esphome/packages/`;
 `refresh:` (default 1 day) sets how often it is re-fetched — use
 `refresh: always` while editing.

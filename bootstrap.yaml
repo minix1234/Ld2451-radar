@@ -13,9 +13,22 @@ substitutions:
   device_name: radar-cedar          # ESPHome device name, and the fallback AP prefix
   friendly_name: Radar Cedar Street
 
+  # Per-site settings. These are only needed when a location differs from the
+  # package defaults (25 m / 8 km/h / 12° / 2 s / America/Toronto):
+  #
+  # trip_distance: "55"             # m, the virtual count line, from the radar
+  # min_speed: "8"                  # km/h, slower targets ignored
+  # max_angle: "12"                 # deg off the boresight
+  # track_timeout: "2"              # s unseen before a track is dropped
+  # timezone: America/Toronto       # for the timestamps in the uploaded CSV
+
 packages:
   base: github://minix1234/Ld2451-radar/ld2451-radar.yaml@main
 
 # Pin a device to an exact revision instead of following main:
 #   base: github://minix1234/Ld2451-radar/ld2451-radar.yaml@<commit-hash>
 # refresh:, the package option for how often to re-fetch, defaults to 1 day.
+
+# Anything else can be set or added here the same way — a top-level key replaces
+# the package's (logger: level: DEBUG), and list entries append (an extra
+# template sensor under `sensor:`, or change a package one with `id: !extend …`).
