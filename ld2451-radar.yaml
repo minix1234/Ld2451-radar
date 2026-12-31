@@ -16,6 +16,13 @@ substitutions:
   max_angle: "12"          # deg, targets this far off the boresight are ignored
   track_timeout: "2"       # s unseen before a vehicle track is dropped
   timezone: America/Toronto
+  # Folder name under Data/ on the Rool drive — one folder per location, so two
+  # radars never land in the same files. Lowercase letters, digits and hyphens
+  # only (it goes into a URL); also the site id in the map app's site.json.
+  # The folder Data/<site>/ and Data/<site>/raw/ must exist before the first
+  # upload — WebDAV PUT cannot create folders (a PUT to a missing folder is a
+  # 409 and the buffer is simply retried).
+  site: cedar-10
   webdav_user: !secret webdav_user
   webdav_password: !secret webdav_password
 
@@ -252,7 +259,7 @@ binary_sensor:
 # -------------------------------------------------------- raw capture mode ---
 # Switch "Raw Capture" on for a session: every radar target of every 250 ms tick is
 # written to raw_buf (ld2451_raw.h) and uploaded in chunks to
-#   .../HLK-LD2451 Radar/Data/raw/ld2451-raw-<stamp>.csv
+#   .../HLK-LD2451 Radar/Data/<site>/raw/ld2451-raw-<stamp>.csv
 # Switch off and the last chunk is flushed at once. Off = the firmware behaves
 # exactly as before, with no buffer growth.
 switch:
@@ -369,7 +376,8 @@ interval:
 
 # --------------------------------------------- upload to the Rool machine ----
 # One file per flush, PUT to the machine's WebDAV endpoint:
-#   https://axcsxm.files.rool.cloud/HLK-LD2451%20Radar/Data/ld2451-radar-<stamp>.csv
+#   https://axcsxm.files.rool.cloud/HLK-LD2451%20Radar/Data/<site>/ld2451-radar-<stamp>.csv
+# <site> is the substitution at the top of this file (default cedar-10).
 # Body: a header line and the records buffered since the last successful flush.
 # Records stay in the buffer until the server answers 2xx, so a failed upload
 # (no WiFi, machine unreachable) is retried at the next tick, not lost.
@@ -394,7 +402,7 @@ script:
                   t.strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S");
                   char url[256];
                   snprintf(url, sizeof(url),
-                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/ld2451-radar-%s.csv",
+                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/${site}/ld2451-radar-%s.csv",
                            stamp);
                   return std::string(url);
                 request_headers:
@@ -451,7 +459,7 @@ script:
                   t.strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S");
                   char url[256];
                   snprintf(url, sizeof(url),
-                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/raw/ld2451-raw-%s.csv",
+                           "https://axcsxm.files.rool.cloud/HLK-LD2451%%20Radar/Data/${site}/raw/ld2451-raw-%s.csv",
                            stamp);
                   return std::string(url);
                 request_headers:

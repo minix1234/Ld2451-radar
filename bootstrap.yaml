@@ -13,6 +13,12 @@ substitutions:
   device_name: radar-cedar          # ESPHome device name, and the fallback AP prefix
   friendly_name: Radar Cedar Street
 
+  # Where this radar's uploads land: Data/<site>/ on the Rool drive (and
+  # Data/<site>/raw/ for raw capture). Lowercase letters, digits and hyphens.
+  # The two folders must exist on the drive before the first upload. Matches the
+  # site id in the map app's site.json.
+  site: cedar-10
+
   # Per-site settings. These are only needed when a location differs from the
   # package defaults (25 m / 8 km/h / 12° / 2 s / America/Toronto):
   #

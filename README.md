@@ -51,6 +51,7 @@ the ones that differ in your own config:
 | `max_angle` | `"12"` | degrees off the boresight |
 | `track_timeout` | `"2"` | seconds unseen before a track is dropped |
 | `timezone` | `America/Toronto` | timestamps in the uploaded CSV |
+| `site` | `cedar-10` | folder under `Data/` the uploads go to — also the site id in the map app's `site.json` |
 | `device_name`, `friendly_name` | — | ESPHome identity and the fallback AP prefix |
 
 ```yaml
@@ -76,6 +77,22 @@ The package is fetched by git and cached under `<config>/.esphome/packages/`;
 `refresh: always` while editing.
 
 Or simply clone the repo and run ESPHome in it.
+
+## Where the uploads go
+
+Both uploads land in the firmware's WebDAV folder, one folder per site:
+
+| | |
+|---|---|
+| vehicle batches | `/HLK-LD2451 Radar/Data/<site>/ld2451-radar-<YYYYMMDD-HHMMSS>.csv` |
+| raw capture chunks | `/HLK-LD2451 Radar/Data/<site>/raw/ld2451-raw-<YYYYMMDD-HHMMSS>.csv` |
+
+`<site>` is the substitution above — lowercase letters, digits and hyphens only
+(it is part of a URL). One site folder per radar, so two locations never share
+a file. The folders `Data/<site>/` and `Data/<site>/raw/` must exist before the
+first upload: WebDAV PUT cannot create a folder, and a PUT into a missing one
+gets a 409 — the buffer is kept and retried, so nothing is lost, it just waits
+until the folder appears.
 
 ## How the counter works
 

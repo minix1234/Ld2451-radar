@@ -1,7 +1,7 @@
 // ld2451_replay — run the firmware's counter over a raw LD2451 capture.
 //
 // Build:  g++ -std=c++17 -O2 -o ld2451-replay ld2451_replay.cpp
-// Run:    ./ld2451-replay "../Data/raw/raw-2026-12-31.csv" [--trip 55]
+// Run:    ./ld2451-replay "../Data/cedar-10/raw/raw-2026-12-31.csv" [--trip 55]
 //
 // A raw capture (ld2451_raw.h) holds one line per radar target per 250 ms tick —
 // the same targets the device's interval lambda feeds the counter — so the counter
