@@ -1,0 +1,21 @@
+# Bootstrap config for one HLK-LD2451 radar device.
+#
+# Save this as <device-name>.yaml (e.g. radar-cedar.yaml) in a folder that also
+# holds a secrets.yaml (copy secrets.yaml.example), then:
+#
+#   esphome run radar-cedar.yaml
+#
+# Everything else — the radar component, the tracker, the WebDAV upload, raw
+# capture — comes from the package in this repository. Nothing from it needs to
+# be copied here.
+
+substitutions:
+  device_name: radar-cedar          # ESPHome device name, and the fallback AP prefix
+  friendly_name: Radar Cedar Street
+
+packages:
+  base: github://minix1234/Ld2451-radar/ld2451-radar.yaml@main
+
+# Pin a device to an exact revision instead of following main:
+#   base: github://minix1234/Ld2451-radar/ld2451-radar.yaml@<commit-hash>
+# refresh:, the package option for how often to re-fetch, defaults to 1 day.

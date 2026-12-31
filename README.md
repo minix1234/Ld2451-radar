@@ -22,14 +22,22 @@ replaying and tuning the counter offline.
 
 ## Build
 
+The device config is a few lines — copy `bootstrap.yaml` to `<device-name>.yaml`,
+put `secrets.yaml` (WiFi, API key, OTA password, WebDAV user/password — see
+`secrets.yaml.example`) beside it, and run `esphome run <device-name>.yaml`:
+
 ```yaml
-# your config folder — everything but the secrets comes from this repo
+substitutions:
+  device_name: radar-cedar
+  friendly_name: Radar Cedar Street
+
 packages:
-  radar: github://minix1234/Ld2451-radar/ld2451-radar.yaml@main
+  base: github://minix1234/Ld2451-radar/ld2451-radar.yaml@main
 ```
 
-Put `secrets.yaml` (WiFi, API key, OTA password, WebDAV user/password — see
-`secrets.yaml.example`) next to it, then `esphome run`.
+`device_name` sets the ESPHome device name and the fallback access point
+(`<device_name> Fallback`). `!secret` values in the package come from your own
+`secrets.yaml`, so this repository holds no credentials.
 
 The package is fetched by git and cached under `<config>/.esphome/packages/`;
 `refresh:` (default 1 day) sets how often it is re-fetched — use
