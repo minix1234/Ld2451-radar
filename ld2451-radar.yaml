@@ -227,6 +227,19 @@ text_sensor:
     id: last_vehicle
     update_interval: never
 
+  # Outcome of the most recent WebDAV upload, success or failure, so a broken
+  # upload shows up in Home Assistant without the serial log:
+  #   "22:05:12  vehicles  HTTP 201"      file created on the drive
+  #   "22:05:12  vehicles  HTTP 401"      credentials refused
+  #   "22:05:12  vehicles  HTTP 409"      the Data/<site>/ folder does not exist
+  #   "22:05:12  vehicles  no response"   never got an HTTP answer (WiFi, DNS,
+  #                                       timeout) — the buffer kept for retry
+  # Written by the note_upload script; "unknown" until the first attempt.
+  - platform: template
+    name: "Last Upload"
+    id: last_upload
+    update_interval: never
+
 binary_sensor:
   - platform: gpio
     pin:
@@ -366,6 +379,26 @@ interval:
 # (no WiFi, machine unreachable) is retried at the next tick, not lost.
 
 script:
+  # Publish the outcome of one upload on the "Last Upload" text sensor.
+  # kind: "vehicles" or "raw"; status_code: the HTTP answer, 0 if none came.
+  - id: note_upload
+    mode: queued
+    parameters:
+      kind: std::string
+      status_code: int
+    then:
+      - lambda: |-
+          char ts[16];
+          auto t = id(rtc).now();
+          if (t.is_valid()) {
+            t.strftime(ts, sizeof(ts), "%H:%M:%S");
+          } else {
+            snprintf(ts, sizeof(ts), "+%lus", (unsigned long) (millis() / 1000));
+          }
+          auto msg = rool_upload::upload_status(ts, kind.c_str(), status_code);
+          id(last_upload).publish_state(msg);
+          ESP_LOGD("upload", "last upload: %s", msg.c_str());
+
   - id: flush_uploads
     mode: single
     then:
@@ -407,9 +440,12 @@ script:
                         } else {
                           ESP_LOGW("upload", "upload refused: HTTP %d %s", response->status_code, body.c_str());
                         }
+                        id(note_upload).execute(std::string("vehicles"), response->status_code);
                 on_error:
                   then:
-                    - lambda: 'ESP_LOGW("upload", "upload failed; %d bytes kept for retry", (int) id(upload_buf).size());'
+                    - lambda: |-
+                        ESP_LOGW("upload", "upload failed; %d bytes kept for retry", (int) id(upload_buf).size());
+                        id(note_upload).execute(std::string("vehicles"), 0);
 
   # Raw capture chunk: same endpoint and same retry contract as flush_uploads, but
   # a chunk is a slice of the raw stream (ld2451_raw.h). force=true skips the size
@@ -465,6 +501,9 @@ script:
                         } else {
                           ESP_LOGW("raw", "chunk refused: HTTP %d %s", response->status_code, body.c_str());
                         }
+                        id(note_upload).execute(std::string("raw"), response->status_code);
                 on_error:
                   then:
-                    - lambda: 'ESP_LOGW("raw", "chunk failed; %d bytes kept for retry", (int) id(raw_buf).size());'
+                    - lambda: |-
+                        ESP_LOGW("raw", "chunk failed; %d bytes kept for retry", (int) id(raw_buf).size());
+                        id(note_upload).execute(std::string("raw"), 0);

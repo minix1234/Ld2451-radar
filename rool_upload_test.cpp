@@ -27,6 +27,17 @@ int main() {
   CHECK(body.rfind("# epoch,dir,kmh,dist_m,snr\n", 0) == 0, "csv body starts with header");
   CHECK(body.size() == buf.size() + 27, "csv body length");
 
+  // status line for the "Last Upload" sensor
+  CHECK(rool_upload::upload_status("22:05:12", "vehicles", 201) ==
+            "22:05:12  vehicles  HTTP 201",
+        "upload status: 201 from vehicles");
+  CHECK(rool_upload::upload_status("22:05:12", "vehicles", 401) ==
+            "22:05:12  vehicles  HTTP 401",
+        "upload status: 401 refused");
+  CHECK(rool_upload::upload_status("00:00:01", "raw", 0) ==
+            "00:00:01  raw  no response",
+        "upload status: no response for raw");
+
   // trim keeps whole lines from the end
   std::string big;
   for (int i = 0; i < 100; i++) rool_upload::append_record(big, 1000 + i, true, 40.0f, 20.0f, 50);

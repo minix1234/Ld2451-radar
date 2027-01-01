@@ -141,6 +141,23 @@ first upload: WebDAV PUT cannot create a folder, and a PUT into a missing one
 gets a 409 — the buffer is kept and retried, so nothing is lost, it just waits
 until the folder appears.
 
+### Checking an upload from Home Assistant
+
+The **Last Upload** text sensor carries the outcome of the most recent attempt:
+
+| Value | Meaning |
+|---|---|
+| `22:05:12  vehicles  HTTP 201` | file created on the drive |
+| `22:05:12  vehicles  HTTP 401` | credentials refused — check `webdav_user` / `webdav_password` |
+| `22:05:12  vehicles  HTTP 409` | `Data/<site>/` (or `raw/`) does not exist |
+| `22:05:12  vehicles  no response` | no HTTP answer at all — WiFi, DNS or the 10 s timeout; the buffer was kept |
+
+`vehicles` is the hourly vehicle batch, `raw` a raw-capture chunk. It reads
+`unknown` until the first attempt. An attempt happens at the top of each hour
+(`interval: 1h`) and only when a vehicle has been counted, so silence for the
+first hour after boot is normal. The same outcomes are logged at INFO on the
+`upload` and `raw` tags (`esphome logs`).
+
 ## How the counter works
 
 `ld2451_counter.h` pairs the radar's five unlabelled target slots from frame to

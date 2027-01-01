@@ -84,4 +84,21 @@ inline std::string csv_body(const std::string &records) {
   return std::string("# epoch,dir,kmh,dist_m,snr\n") + records;
 }
 
+// One line for the "Last Upload" text sensor, so a failed push is visible in
+// Home Assistant without the serial log:
+//   "22:05:12  vehicles  HTTP 201"     file created on the drive
+//   "22:05:12  vehicles  HTTP 401"     credentials refused
+//   "22:05:12  vehicles  HTTP 409"     the Data/<site>/ folder does not exist
+//   "22:05:12  vehicles  no response"  never got an HTTP answer (WiFi, DNS, timeout)
+// clock is the local "HH:MM:SS" the device saw (id(rtc).now().strftime), kind is
+// "vehicles" or "raw", status_code the HTTP answer or 0 when none came.
+inline std::string upload_status(const char *clock, const char *kind, int status_code) {
+  char out[72];
+  if (status_code > 0)
+    snprintf(out, sizeof(out), "%.8s  %s  HTTP %d", clock, kind, status_code);
+  else
+    snprintf(out, sizeof(out), "%.8s  %s  no response", clock, kind);
+  return std::string(out);
+}
+
 }  // namespace rool_upload
