@@ -22,11 +22,11 @@ substitutions:
   site: cedar-10
 
   # Per-site settings. These are only needed when a location differs from the
-  # package defaults (25 m / 8 km/h / 12° / 2 s / America/Toronto):
+  # package defaults (25 m / 8 km/h / 12° / 2 s / America/Toronto).
   #
-  # trip_distance: "55"             # m, the virtual count line, from the radar
+  trip_distance: "25"             # m, the virtual count line, from the radar
   # min_speed: "8"                  # km/h, slower targets ignored
-  # max_angle: "12"                 # deg off the boresight
+  max_angle: "18"                 # deg off the boresight; 18 covers both lanes at this aim
   # track_timeout: "2"              # s unseen before a track is dropped
   # timezone: America/Toronto       # for the timestamps in the uploaded CSV
 
