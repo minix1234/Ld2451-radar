@@ -4,12 +4,15 @@
 # Counter logic: ld2451_counter.h (this folder) — see ld2451_counter_test.cpp for its tests.
 # Raw capture switch: ld2451_raw.h — records every target for replay with ld2451_replay.cpp.
 #
+# This file is the package: radar, tracker, upload. The device sections — esphome
+# name, esp32, logger, api, ota, wifi, captive_portal — live in the bootstrap YAML
+# that pulls this package (see bootstrap.yaml), so each device declares its own.
+#
 # First flash: the ESP32 has no WiFi credentials baked in yet, so it starts its own
-# access point "ld2451-radar Fallback" — join it and enter your WiFi at 192.168.4.1.
+# access point ("<device_name> Fallback", from the bootstrap) — join it and enter
+# your WiFi at 192.168.4.1.
 
 substitutions:
-  device_name: ld2451-radar
-  friendly_name: LD2451 Radar
   # Per-site settings (override any of these in your own bootstrap YAML):
   trip_distance: "25"      # m, the virtual count line, measured from the radar
   min_speed: "8"           # km/h, slower targets are ignored (walkers, cyclists)
@@ -30,38 +33,13 @@ substitutions:
   # A secret so that this file names no machine.
   upload_host: !secret webdav_host
 
+# Only the includes the firmware needs are declared here; esphome name and
+# friendly_name come from the bootstrap. ESPHome merges the two: `includes` stays.
 esphome:
-  name: ${device_name}
-  friendly_name: ${friendly_name}
   includes:
     - ld2451_counter.h
     - rool_upload.h
     - ld2451_raw.h
-
-esp32:
-  board: esp32dev
-  framework:
-    type: esp-idf
-
-logger:
-  level: INFO            # DEBUG/VERBOSE to watch the raw frames and every track update
-  baud_rate: 115200
-
-api:
-  encryption:
-    key: !secret api_encryption_key
-
-ota:
-  - platform: esphome
-    password: !secret ota_password
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-  ap:
-    ssid: "${device_name} Fallback"
-
-captive_portal:
 
 # Upload transport: one HTTPS PUT per flush to the Rool machine's drive (WebDAV).
 # Credentials: Rool app -> this machine -> Machine settings -> File Access -> Create new.

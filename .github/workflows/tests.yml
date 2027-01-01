@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install "esphome==2026.12.2"
-      - name: Validate ld2451-radar.yaml against dummy secrets
+      - name: Validate bootstrap + package against dummy secrets
         run: |
           cat > secrets.yaml <<'SECRETS'
           wifi_ssid: "ci"
@@ -32,4 +32,7 @@ jobs:
           webdav_user: "ci"
           webdav_password: "ci"
           SECRETS
-          esphome config ld2451-radar.yaml > /dev/null
+          # The device config is bootstrap.yaml + this checkout as its package.
+          sed 's|github://minix1234/Ld2451-radar/ld2451-radar.yaml@main|!include ld2451-radar.yaml|' \
+            bootstrap.yaml > ci-device.yaml
+          esphome config ci-device.yaml > /dev/null

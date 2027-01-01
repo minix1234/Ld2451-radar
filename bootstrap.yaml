@@ -5,9 +5,11 @@
 #
 #   esphome run radar-cedar.yaml
 #
-# Everything else — the radar component, the tracker, the WebDAV upload, raw
-# capture — comes from the package in this repository. Nothing from it needs to
-# be copied here.
+# This file holds the device's own sections: esphome name, esp32, logger, api,
+# ota, wifi, captive_portal. The radar component, the tracker, the WebDAV upload
+# and raw capture come from the package in this repository — nothing from it
+# needs to be copied here. All seven sections are needed: drop esp32 and the
+# build stops with "Platform missing".
 
 substitutions:
   device_name: radar-cedar          # ESPHome device name, and the fallback AP prefix
@@ -35,6 +37,39 @@ packages:
 #   base: github://minix1234/Ld2451-radar/ld2451-radar.yaml@<commit-hash>
 # refresh:, the package option for how often to re-fetch, defaults to 1 day.
 
+# ------------------------------------------------------------ device -------
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  # The package adds `includes:` to this block — it is merged, not replaced.
+
+esp32:
+  board: esp32dev       # NodeMCU-32S; change for another board
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO           # DEBUG/VERBOSE to watch the raw frames and every track update
+  baud_rate: 115200
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${device_name} Fallback"
+
+captive_portal:
+
 # Anything else can be set or added here the same way — a top-level key replaces
-# the package's (logger: level: DEBUG), and list entries append (an extra
-# template sensor under `sensor:`, or change a package one with `id: !extend …`).
+# the package's (e.g. `time:` for a different SNTP server), and list entries
+# append (an extra template sensor under `sensor:`, or change a package one with
+# `id: !extend …`).

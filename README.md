@@ -11,7 +11,8 @@ replaying and tuning the counter offline.
 
 | File | What it is |
 |---|---|
-| `ld2451-radar.yaml` | the ESPHome device config (radar, counter, upload, raw capture) |
+| `bootstrap.yaml` | the per-device config to copy: esphome / esp32 / logger / api / ota / wifi / captive_portal, plus the package line |
+| `ld2451-radar.yaml` | the package: ESPHome config for the radar, counter, upload, raw capture |
 | `ld2451_counter.h` | the tracker: associates targets into tracks and counts line crossings. Header-only, no Arduino/ESPHome dependency |
 | `rool_upload.h` | small helpers for the CSV upload buffer (line append, trim, basic auth) |
 | `ld2451_raw.h` | the raw-capture CSV writer |
@@ -22,7 +23,7 @@ replaying and tuning the counter offline.
 
 ## Build
 
-The device config is a few lines — copy `bootstrap.yaml` to `<device-name>.yaml`,
+The device config is a short file — copy `bootstrap.yaml` to `<device-name>.yaml`,
 put `secrets.yaml` (WiFi, API key, OTA password, WebDAV user/password — see
 `secrets.yaml.example`) beside it, and run `esphome run <device-name>.yaml`:
 
@@ -30,17 +31,59 @@ put `secrets.yaml` (WiFi, API key, OTA password, WebDAV user/password — see
 substitutions:
   device_name: radar-cedar
   friendly_name: Radar Cedar Street
+  site: cedar-10
 
 packages:
   base: github://minix1234/Ld2451-radar/ld2451-radar.yaml@main
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+  baud_rate: 115200
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${device_name} Fallback"
+
+captive_portal:
 ```
 
+### What lives where
+
+The **bootstrap** (your file) holds the device: `esphome` name, `esp32`
+board/framework, `logger`, `api`, `ota`, `wifi`, `captive_portal` — and the
+per-site substitutions below. All of them are needed; without `esp32` ESPHome
+stops with "Platform missing".
+
+The **package** holds the radar: `uart`, the `ld2451` component, the tracker
+lambda and globals, the sensors, the Raw Capture switch, the WebDAV upload and
+`time`. It also carries `esphome: includes:` for the three headers — ESPHome
+merges that into your `esphome:` block, so your `name:` and its `includes:` both
+survive. `!secret` values in the package come from your own `secrets.yaml`, so
+this repository holds no credentials — and no machine address either: the upload
+host is `!secret webdav_host` (the WebDAV endpoint's host, e.g.
+`your-machine.files.rool.cloud`), beside `webdav_user` and `webdav_password`.
+
 `device_name` sets the ESPHome device name and the fallback access point
-(`<device_name> Fallback`). `!secret` values in the package come from your own
-`secrets.yaml`, so this repository holds no credentials — and no machine
-address either: the upload host is `!secret webdav_host` (the WebDAV endpoint's
-host, e.g. `your-machine.files.rool.cloud`), beside `webdav_user` and
-`webdav_password`.
+(`<device_name> Fallback`).
 
 ### Per-site settings
 
@@ -55,7 +98,7 @@ the ones that differ in your own config:
 | `track_timeout` | `"2"` | seconds unseen before a track is dropped |
 | `timezone` | `America/Toronto` | timestamps in the uploaded CSV |
 | `site` | `cedar-10` | folder under `Data/` the uploads go to — also the site id in the map app's `site.json` |
-| `device_name`, `friendly_name` | — | ESPHome identity and the fallback AP prefix |
+| `device_name`, `friendly_name` | — | ESPHome identity and the fallback AP prefix (bootstrap only) |
 
 ```yaml
 substitutions:
@@ -65,8 +108,9 @@ substitutions:
 ```
 
 Anything else merges the ordinary ESPHome way: a top-level key in your file
-replaces the package's (e.g. `logger: level: DEBUG`), and list entries append —
-add your own `sensor:` items freely, or change a package one by id:
+replaces the package's (e.g. add `time:` for a different SNTP server), and list
+entries append — add your own `sensor:` items freely, or change a package one by
+id:
 
 ```yaml
 sensor:
