@@ -40,6 +40,13 @@ esphome:
     - ld2451_counter.h
     - rool_upload.h
     - ld2451_raw.h
+  # "Last Upload" reads "unknown" until something publishes to it. Give it a
+  # starting value, so a device that has never uploaded says so plainly instead
+  # of being indistinguishable from a sensor that was never added.
+  on_boot:
+    priority: -100
+    then:
+      - lambda: 'id(last_upload).publish_state("waiting: no upload attempted yet");'
 
 # Upload transport: one HTTPS PUT per flush to the Rool machine's drive (WebDAV).
 # Credentials: Rool app -> this machine -> Machine settings -> File Access -> Create new.
@@ -221,6 +228,16 @@ sensor:
     accuracy_decimals: 0
     update_interval: never
 
+  # Vehicles counted and buffered for the next hourly upload. Published every
+  # 30 s, so a counted vehicle shows here at once — the "Last Upload" sensor
+  # only changes when an upload is actually attempted (top of each hour, and
+  # only with this above 0).
+  - platform: template
+    name: "Upload Queue"
+    id: upload_queued
+    accuracy_decimals: 0
+    update_interval: never
+
 text_sensor:
   - platform: template
     name: "Last Vehicle"
@@ -369,6 +386,7 @@ interval:
           id: flush_raw
           force: false
       - lambda: 'if (id(raw_capture).state) id(raw_rows_sensor).publish_state(id(raw_rows));'
+      - lambda: 'id(upload_queued).publish_state(rool_upload::record_count(id(upload_buf)));'
 
 # --------------------------------------------- upload to the Rool machine ----
 # One file per flush, PUT to the machine's WebDAV endpoint:

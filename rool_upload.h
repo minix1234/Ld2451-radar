@@ -79,6 +79,16 @@ inline void trim(std::string &buf, size_t max_bytes) {
   }
 }
 
+// Number of complete records held in a buffer (one per line). The "Upload
+// Queue" number sensor shows this, so a counted vehicle is visible on its own,
+// long before the hourly upload is attempted.
+inline int record_count(const std::string &buf) {
+  int n = 0;
+  for (char c : buf)
+    if (c == '\n') ++n;
+  return n;
+}
+
 // Body of an upload file: a header naming the columns, then the records.
 inline std::string csv_body(const std::string &records) {
   return std::string("# epoch,dir,kmh,dist_m,snr\n") + records;

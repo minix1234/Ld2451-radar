@@ -38,6 +38,14 @@ int main() {
             "00:00:01  raw  no response",
         "upload status: no response for raw");
 
+  // record_count: the "Upload Queue" sensor's value
+  std::string q;
+  CHECK(rool_upload::record_count(q) == 0, "record_count: empty buffer is 0");
+  rool_upload::append_record(q, 1000, true, 45.0f, 30.0f, 50);
+  CHECK(rool_upload::record_count(q) == 1, "record_count: one record is 1");
+  rool_upload::append_record(q, 1010, false, 38.5f, 12.0f, 41);
+  CHECK(rool_upload::record_count(q) == 2, "record_count: two records is 2");
+
   // trim keeps whole lines from the end
   std::string big;
   for (int i = 0; i < 100; i++) rool_upload::append_record(big, 1000 + i, true, 40.0f, 20.0f, 50);

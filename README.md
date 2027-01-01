@@ -152,11 +152,23 @@ The **Last Upload** text sensor carries the outcome of the most recent attempt:
 | `22:05:12  vehicles  HTTP 409` | `Data/<site>/` (or `raw/`) does not exist |
 | `22:05:12  vehicles  no response` | no HTTP answer at all — WiFi, DNS or the 10 s timeout; the buffer was kept |
 
-`vehicles` is the hourly vehicle batch, `raw` a raw-capture chunk. It reads
-`unknown` until the first attempt. An attempt happens at the top of each hour
-(`interval: 1h`) and only when a vehicle has been counted, so silence for the
-first hour after boot is normal. The same outcomes are logged at INFO on the
-`upload` and `raw` tags (`esphome logs`).
+`vehicles` is the hourly vehicle batch, `raw` a raw-capture chunk. At boot it
+reads `waiting: no upload attempted yet`.
+
+**It only changes when an upload is attempted**, and an attempt needs all of:
+a vehicle counted (`Upload Queue` > 0), the clock set (SNTP), and the hour tick
+(`interval: 1h`, first one an hour after boot). So a device that has seen no
+traffic, or one that booted minutes ago, shows `waiting` and that is correct —
+not a failed upload.
+
+**Upload Queue** is the number sensor to look at first: it is published every
+30 s and counts vehicles buffered for the next upload, so it moves when a car
+is counted. If it stays 0 with traffic on the road, nothing is reaching the
+counter — check `Last Vehicle`, `Vehicles Approaching`, the `Target n` sensors
+and the `[counter]` / `[ld2451]` log lines, not the upload.
+
+The upload outcomes are also logged at INFO on the `upload` and `raw` tags
+(`esphome logs`).
 
 ## How the counter works
 
